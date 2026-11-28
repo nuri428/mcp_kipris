@@ -78,6 +78,12 @@ Each tool is split into an API layer and a tool layer, with shared utilities alo
 
 Both servers register all tool handlers at module level into a `tool_handlers` dict.
 
+### Skill Resources (Skills over MCP, partial)
+
+`kipris/skills.py` serves the bundled skill in `src/mcp_kipris/skills/<name>/` as plain MCP resources under `skill://<name>/<file>` (`resources/list` + `resources/read`), and `SKILL_INSTRUCTIONS` points at the entry URI from the server `instructions`. Both servers call `register_skill_resources(app)`.
+
+The `io.modelcontextprotocol/skills` extension itself (`skills/list`, `skills/get`) is intentionally **not** declared: mcp 1.9.4 rejects unknown request methods during validation, and no released Python SDK (up to 2.3.0) implements it. Revisit once the SDK ships Skills support. When adding or renaming a tool, update `SKILL.md`; `test_skill_resources.py` fails if a registered tool is not mentioned there.
+
 ### Tool Organization
 
 ```

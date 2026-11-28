@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
 
 from mcp_kipris.kipris.abc import ToolHandler
+from mcp_kipris.kipris.skills import SKILL_INSTRUCTIONS, register_skill_resources
 from mcp_kipris.kipris.tools import (
     ForeignPatentApplicantSearchTool,
     ForeignPatentApplicationNumberSearchTool,
@@ -47,7 +48,8 @@ api_key = os.getenv("KIPRIS_API_KEY")
 if not api_key:
     raise ValueError("KIPRIS_API_KEY environment variable required.")
 
-app = Server("mcp-kipris")
+app = Server("mcp-kipris", instructions=SKILL_INSTRUCTIONS)
+register_skill_resources(app)
 
 tool_handlers = {}
 

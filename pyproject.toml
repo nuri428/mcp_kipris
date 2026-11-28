@@ -81,5 +81,8 @@ docstring-code-line-length = 120
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 
+[tool.setuptools.package-data]
+mcp_kipris = ["skills/**/*"]
+
 [tool.setuptools_scm]
 write_to = "src/mcp_kipris/_version.py"
