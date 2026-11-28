@@ -14,11 +14,11 @@ client-supplied paths, so path traversal is impossible by construction.
 from __future__ import annotations
 
 import mimetypes
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
-from typing import Mapping
 
 from mcp import types
 from mcp.types import ErrorData
@@ -40,6 +40,22 @@ SKILL_INSTRUCTIONS = (
 )
 
 _MIME_OVERRIDES = {".md": "text/markdown"}
+
+
+class SkillNotFound(ValueError):
+    """Raised when a URI does not name a bundled skill file."""
+
+
+def _canonical_uri(uri: str) -> str:
+    """Normalize ``uri`` the way the MCP layer does, so list and read keys always agree.
+
+    Percent-encodes unsafe characters (``ref notes.md`` -> ``ref%20notes.md``) and
+    collapses ``..`` segments, so a listed URI can always be read back verbatim.
+    """
+    try:
+        return str(AnyUrl(str(uri)))
+    except ValueError as exc:
+        raise SkillNotFound(f"Unknown resource: {uri}") from exc
 
 
 @dataclass(frozen=True)
@@ -95,7 +111,9 @@ def _discover_skill_files() -> Mapping[str, SkillFile]:
         skill_name, skill_description = _entry_metadata(skill_dir / SKILL_ENTRY_FILE)
         for path in sorted(p for p in skill_dir.rglob("*") if p.is_file()):
             relative = path.relative_to(skill_dir).as_posix()
-            uri = f"{SKILL_SCHEME}{skill_dir.name}/{relative}"
+            if any(part.startswith(".") for part in relative.split("/")):
+                continue  # .DS_Store, editor droppings, etc. are not skill content
+            uri = _canonical_uri(f"{SKILL_SCHEME}{skill_dir.name}/{relative}")
             is_entry = relative == SKILL_ENTRY_FILE
             files[uri] = SkillFile(
                 uri=uri,
@@ -120,11 +138,17 @@ def list_skill_resources() -> list[types.Resource]:
 
 
 def read_skill_resource(uri: str) -> ReadResourceContents:
-    """Return the bytes of a bundled skill file; raise ``ValueError`` for anything else."""
-    item = _discover_skill_files().get(str(uri))
+    """Return a bundled skill file; raise ``SkillNotFound`` (a ``ValueError``) for anything else.
+
+    Text types are returned as ``str``; every other type as raw ``bytes``.
+    """
+    item = _discover_skill_files().get(_canonical_uri(uri))
     if item is None:
-        raise ValueError(f"Unknown resource: {uri}")
-    return ReadResourceContents(content=item.path.read_text(encoding="utf-8"), mime_type=item.mime_type)
+        raise SkillNotFound(f"Unknown resource: {uri}")
+    content: str | bytes = (
+        item.path.read_text(encoding="utf-8") if item.mime_type.startswith("text/") else item.path.read_bytes()
+    )
+    return ReadResourceContents(content=content, mime_type=item.mime_type)
 
 
 def register_skill_resources(server: Server) -> None:
@@ -135,8 +159,8 @@ def register_skill_resources(server: Server) -> None:
         return list_skill_resources()
 
     @server.read_resource()
-    async def _read_resource(uri: AnyUrl):
+    async def _read_resource(uri: AnyUrl) -> list[ReadResourceContents]:
         try:
             return [read_skill_resource(str(uri))]
-        except ValueError as exc:
+        except SkillNotFound as exc:
             raise McpError(ErrorData(code=RESOURCE_NOT_FOUND, message=str(exc), data={"uri": str(uri)})) from exc
