@@ -42,19 +42,27 @@ bash sse_server_build.sh
 # Mocked unit tests only — no API key needed
 pytest test/unit -v
 
-# Everything except live-API integration tests
+# Everything except live-API integration tests (what CI's `unit` job runs)
 pytest test/ -m "not integration" -v
 
-# Full suite with coverage (what CI runs — needs KIPRIS_API_KEY)
-pytest test/ -v --cov=src/mcp_kipris --cov-report=term-missing
+# Live-API tests only (what CI's `integration` job runs — needs a real KIPRIS_API_KEY)
+pytest test/ -m integration -v
 ```
+
+Any test outside `test/unit/` that calls the live API must carry `@pytest.mark.integration`; `test_marker_partition.py` fails otherwise. Most `test/test_*.py` files at the top level are manual scripts with no `test_` functions, so pytest collects nothing from them.
 
 ## Linting and Formatting
 
 ```bash
-ruff check src/
-ruff format src/
+ruff check src/ test/
+ruff format src/ test/
 ```
+
+## CI/CD
+
+- `.github/workflows/test.yml`: the `unit` job (Python 3.11 and 3.12) runs ruff on `src/` and `test/` plus the mocked tests, with no secrets, so it also works on fork PRs. The `integration` job runs the live-API tests with `secrets.KIPRIS_API_KEY`, on Python 3.12 only, and is skipped for fork PRs.
+- `.github/workflows/publish.yml`: pushing a `v*.*.*` tag runs the `unit` job first (`skip-integration: true`), and only then builds and publishes to PyPI and creates the GitHub release.
+- Rotating the API key means updating the `KIPRIS_API_KEY` repository secret as well.
 
 ## Architecture
 

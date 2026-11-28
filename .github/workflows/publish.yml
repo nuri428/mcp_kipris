@@ -6,8 +6,17 @@ on:
       - "v*.*.*"   # triggers on v0.2.0, v1.0.0, etc.
 
 jobs:
+  # Gate: lint, format and the mocked unit tests must pass before anything is built
+  # or published. The live-API job is skipped (it depends on an external service).
+  test:
+    name: Test
+    uses: ./.github/workflows/test.yml
+    with:
+      skip-integration: true
+
   build:
     name: Build distribution
+    needs: test
     runs-on: ubuntu-latest
 
     steps:

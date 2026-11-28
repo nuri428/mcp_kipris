@@ -5,9 +5,20 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
+  # Reused by publish.yml so a release can never ship without passing the unit tests.
+  workflow_call:
+    inputs:
+      skip-integration:
+        description: "Skip the live-API job (releases gate on the deterministic unit job only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  # Fully mocked: no network, no secrets. Runs for everyone, including fork PRs.
+  unit:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -28,20 +39,56 @@ jobs:
       run: uv sync --group dev
 
     - name: Lint with ruff
-      run: uv run ruff check src/
+      run: uv run ruff check src/ test/
 
     - name: Format check with ruff
-      run: uv run ruff format --check src/
+      run: uv run ruff format --check src/ test/
 
-    - name: Run tests
-      env:
-        KIPRIS_API_KEY: ${{ secrets.KIPRIS_API_KEY }}
-      run: uv run pytest test/ -v --cov=src/mcp_kipris --cov-report=xml --cov-report=term-missing
+    - name: Run unit tests
+      run: uv run pytest test/ -m "not integration" -v --cov=src/mcp_kipris --cov-report=xml --cov-report=term-missing
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v4
       if: matrix.python-version == '3.12'
       with:
         file: ./coverage.xml
+        flags: unit
+        fail_ci_if_error: false
+        token: ${{ secrets.CODECOV_TOKEN }}
+
+  # Calls the live KIPRIS API with the repository secret, so it is skipped for
+  # fork PRs (GitHub does not expose secrets to them) and for release gating.
+  integration:
+    needs: unit
+    if: >-
+      ${{ inputs.skip-integration != true &&
+          (github.event_name != 'pull_request' ||
+           github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install uv
+      run: pip install uv
+
+    - name: Install dependencies
+      run: uv sync --group dev
+
+    - name: Run live-API tests
+      env:
+        KIPRIS_API_KEY: ${{ secrets.KIPRIS_API_KEY }}
+      run: uv run pytest test/ -m integration -v --cov=src/mcp_kipris --cov-report=xml --cov-report=term-missing
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v4
+      with:
+        file: ./coverage.xml
+        flags: integration
         fail_ci_if_error: false
         token: ${{ secrets.CODECOV_TOKEN }}
