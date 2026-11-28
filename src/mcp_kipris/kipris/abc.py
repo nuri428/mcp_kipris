@@ -15,6 +15,15 @@ class ToolHandler:
         raise NotImplementedError("Subclasses must implement this method")
 
     @staticmethod
+    def reported_total(df: pd.DataFrame) -> int | None:
+        """The total match count KIPRIS actually reported for ``df``, else ``None``.
+
+        ``None`` means the endpoint sent no count (``total_count`` is then only the
+        row-count fallback), so callers must not present a number as the total.
+        """
+        return df.attrs.get("total_count") if df.attrs.get("total_count_is_reported") else None
+
+    @staticmethod
     def format_table(df: pd.DataFrame, index: bool = False) -> str:
         """Render a DataFrame as a markdown table, safe for raw KIPRIS data.
 

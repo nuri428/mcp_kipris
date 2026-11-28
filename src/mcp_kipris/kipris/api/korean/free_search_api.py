@@ -19,8 +19,8 @@ class PatentFreeSearchAPI(ABSKiprisAPI):
         patent: bool = True,
         utility: bool = True,
         lastvalue: str = "",
-        page_no: int = 1,
-        num_of_rows: int = 10,
+        docs_start: int = 1,
+        docs_count: int = 10,
         desc_sort: bool = False,
         sort_spec: str = "AD",
         **kwargs,
@@ -32,8 +32,8 @@ class PatentFreeSearchAPI(ABSKiprisAPI):
             patent (bool, optional): 검색 결과에서 특허 포함 여부. Defaults to True.
             utility (bool, optional): 검색 결과에서 실용신안 포함 여부. Defaults to True.
             lastvalue (str, optional): 발명/특허의 상태 코드 검색 Defaults to "".
-            page_no (int, optional): 페이지 번호. Defaults to 1.
-            num_of_rows (int, optional): 페이지당 행 수. Defaults to 10.
+            docs_start (int, optional): 결과 시작 위치(1부터 시작하는 레코드 오프셋). Defaults to 1.
+            docs_count (int, optional): 반환할 행 수. Defaults to 10.
             desc_sort (bool, optional): 내림차순 정렬. Defaults to False.
             sort_spec (str, optional): 정렬 기준. Defaults to "AD".
             **kwargs: 추가 키워드 인자
@@ -70,8 +70,8 @@ class PatentFreeSearchAPI(ABSKiprisAPI):
             word=word,
             patent="true" if patent else "false",
             utility="true" if utility else "false",
-            page_no=str(page_no),
-            num_of_rows=str(num_of_rows),
+            docs_start=str(docs_start),
+            docs_count=str(docs_count),
             lastvalue=str(lastvalue),
             desc_sort="true" if desc_sort else "false",
             sort_spec=str(sort_spec),
@@ -85,8 +85,8 @@ class PatentFreeSearchAPI(ABSKiprisAPI):
         patent: bool = True,
         utility: bool = True,
         lastvalue: str = "",
-        page_no: int = 1,
-        num_of_rows: int = 10,
+        docs_start: int = 1,
+        docs_count: int = 10,
         desc_sort: bool = False,
         sort_spec: str = "AD",
         **kwargs,
@@ -98,8 +98,8 @@ class PatentFreeSearchAPI(ABSKiprisAPI):
             patent (bool, optional): 검색 결과에서 특허 포함 여부. Defaults to True.
             utility (bool, optional): 검색 결과에서 실용신안 포함 여부. Defaults to True.
             lastvalue (str, optional): 발명/특허의 상태 코드 검색 Defaults to "".
-            page_no (int, optional): 페이지 번호. Defaults to 1.
-            num_of_rows (int, optional): 페이지당 행 수. Defaults to 10.
+            docs_start (int, optional): 결과 시작 위치(1부터 시작하는 레코드 오프셋). Defaults to 1.
+            docs_count (int, optional): 반환할 행 수. Defaults to 10.
             desc_sort (bool, optional): 내림차순 정렬. Defaults to False.
             sort_spec (str, optional): 정렬 기준. Defaults to "AD".
             **kwargs: 추가 키워드 인자
@@ -136,8 +136,8 @@ class PatentFreeSearchAPI(ABSKiprisAPI):
             word=word,
             patent="true" if patent else "false",
             utility="true" if utility else "false",
-            page_no=str(page_no),
-            num_of_rows=str(num_of_rows),
+            docs_start=str(docs_start),
+            docs_count=str(docs_count),
             lastvalue=str(lastvalue),
             desc_sort="true" if desc_sort else "false",
             sort_spec=str(sort_spec),

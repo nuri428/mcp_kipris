@@ -60,19 +60,24 @@ class PatentApplicationNumberSearchTool(ToolHandler):
         logger.info(f"get_tool_description: {tool}")
         return tool
 
-    #: applicationNumberSearchInfo (the openapi/rest legacy service family)
-    #: has no response.count block -- confirmed live, unlike the
-    #: kipo-api/kipi getAdvancedSearch family used by ipc/abstract/
-    #: agent_search -- so there is no genuine total-match figure to report
-    #: here, only how many rows this page returned.
+    #: Fallback note, used only when KIPRIS sent no total for this response. The
+    #: legacy openapi/rest family reports its total at
+    #: response.body.items.TotalSearchCount (confirmed live), not at response.count
+    #: like the getAdvancedSearch family, and ABSKiprisAPI reads both. Never present
+    #: the row count as a total: see ToolHandler.reported_total().
     _NO_TOTAL_COUNT_NOTE = "※ 이 KIPRIS 엔드포인트는 totalCount를 제공하지 않아 전체 검색결과 수는 확인할 수 없습니다."
 
     def _format_result(self, response, docs_count: int) -> Sequence[TextContent]:
+        total = self.reported_total(response)
         if response.empty:
-            return [TextContent(type="text", text=f"there is no result\n{self._NO_TOTAL_COUNT_NOTE}")]
+            suffix = f" (총 검색결과: {total}건)" if total is not None else f"\n{self._NO_TOTAL_COUNT_NOTE}"
+            return [TextContent(type="text", text=f"there is no result{suffix}")]
 
         summary_df = response[["ApplicationNumber", "ApplicationDate", "InventionName", "Applicant"]].copy()
-        header = f"표시: {len(summary_df)}건 (요청: {docs_count}건)\n{self._NO_TOTAL_COUNT_NOTE}\n\n"
+        if total is not None:
+            header = f"총 검색결과: {total}건 (표시: {len(summary_df)}건, 요청: {docs_count}건)\n\n"
+        else:
+            header = f"표시: {len(summary_df)}건 (요청: {docs_count}건)\n{self._NO_TOTAL_COUNT_NOTE}\n\n"
         return [TextContent(type="text", text=header + self.format_table(summary_df))]
 
     def run_tool(self, args: dict) -> Sequence[TextContent]:

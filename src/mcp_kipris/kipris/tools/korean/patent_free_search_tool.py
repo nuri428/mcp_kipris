@@ -113,37 +113,23 @@ class PatentFreeSearchTool(ToolHandler):
     #: (PatentUtilityInfo).
     _SUMMARY_COLUMNS = ["ApplicationNumber", "ApplicationDate", "InventionName", "Applicant"]
 
-    @staticmethod
-    def _page_no(docs_start: int, docs_count: int) -> int:
-        # PatentFreeSearchAPI paginates by page number, not by record
-        # offset, so docs_start (an offset, 1 = first record) only maps
-        # onto page_no when it lands on a page boundary for docs_count.
-        return ((docs_start - 1) // docs_count) + 1 if docs_count else 1
+    _NO_TOTAL_COUNT_NOTE = "※ 이 KIPRIS 응답에는 totalCount가 없어 전체 검색결과 수는 확인할 수 없습니다."
 
     def _format_result(self, response, docs_start: int, docs_count: int) -> List[TextContent]:
-        # Confirmed live: freeSearchInfo ignores numOfRows/pageNo entirely
-        # and always returns a fixed batch (30 rows), with no response.count
-        # block to report a real total from. So `returned_count` here is
-        # just "how many rows this KIPRIS endpoint happened to send back",
-        # not a true match total.
-        returned_count = len(response)
+        # freeSearchInfo pages by record offset (docsStart/docsCount) and reports the
+        # real match total in response.body.items.TotalSearchCount, which the API
+        # layer exposes as response.attrs["total_count"].
+        total = self.reported_total(response)
         if response.empty:
-            return [TextContent(type="text", text=f"there is no result (KIPRIS 반환: {returned_count}건)")]
+            suffix = f" (총 검색결과: {total}건)" if total is not None else f"\n{self._NO_TOTAL_COUNT_NOTE}"
+            return [TextContent(type="text", text=f"there is no result{suffix}")]
 
-        # docs_start is a client-side offset into that fixed batch --
-        # confirmed live that without this slice, every requested "page"
-        # (any docs_start) returned the identical first docs_count rows.
-        # This still can't go beyond whatever KIPRIS actually sent back.
-        start_index = max(docs_start - 1, 0)
-        page_df = response.iloc[start_index : start_index + docs_count]
-        summary_df = self.select_columns(page_df, self._SUMMARY_COLUMNS)
-        header = (
-            f"KIPRIS 반환: {returned_count}건 중 {len(summary_df)}건 표시 "
-            f"(요청: {docs_count}건, 시작 위치: {docs_start})\n"
-            "※ 이 검색 엔드포인트는 KIPRIS가 개수 제한(numOfRows)을 지원하지 않아 항상 고정된 배치를 "
-            f"반환합니다. 이 도구는 그 배치 안에서만 docs_start로 페이지를 나누며, KIPRIS가 반환한 "
-            f"{returned_count}건을 넘어서는 페이지는 조회할 수 없습니다.\n\n"
-        )
+        summary_df = self.select_columns(response, self._SUMMARY_COLUMNS)
+        position = f"표시: {len(summary_df)}건, 요청: {docs_count}건, 시작 위치: {docs_start}"
+        if total is not None:
+            header = f"총 검색결과: {total}건 ({position})\n\n"
+        else:
+            header = f"({position})\n{self._NO_TOTAL_COUNT_NOTE}\n\n"
         return [TextContent(type="text", text=header + self.format_table(summary_df))]
 
     def run_tool(self, args: dict) -> List[TextContent]:
@@ -153,8 +139,8 @@ class PatentFreeSearchTool(ToolHandler):
 
             response = self.api.sync_search(
                 word=validated_args.word,
-                num_of_rows=validated_args.docs_count,
-                page_no=self._page_no(validated_args.docs_start, validated_args.docs_count),
+                docs_start=validated_args.docs_start,
+                docs_count=validated_args.docs_count,
                 lastvalue=validated_args.lastvalue,
                 patent=validated_args.patent,
                 utility=validated_args.utility,
@@ -182,8 +168,8 @@ class PatentFreeSearchTool(ToolHandler):
 
             response = await self.api.async_search(
                 word=validated_args.word,
-                num_of_rows=validated_args.docs_count,
-                page_no=self._page_no(validated_args.docs_start, validated_args.docs_count),
+                docs_start=validated_args.docs_start,
+                docs_count=validated_args.docs_count,
                 lastvalue=validated_args.lastvalue,
                 patent=validated_args.patent,
                 utility=validated_args.utility,

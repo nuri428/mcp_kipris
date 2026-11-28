@@ -62,20 +62,21 @@ use `CP`; `CN` only holds English abstracts.
 
 ## Pagination and totals differ per tool
 
-- `ipc_search`, `abstract_search`, `agent_search`: print the total match count
-  ("총 검색결과"). `docs_start` is turned into a page number
-  (`(docs_start - 1) // docs_count + 1`). Use `docs_start = 1 + k * docs_count` for
-  page `k + 1`; any other value silently returns the page that contains it (for
+- Every Korean search tool except `patent_detail_search`, `patent_summary_search`,
+  `patent_advanced_search` and its alias `patent_search` prints the total match count ("총 검색결과") when
+  KIPRIS reports one. Use it to answer "how many patents match" questions, ideally
+  with date or applicant filters to narrow the query. If a response has no such
+  line, KIPRIS sent no count; never report the number of rows shown as the total.
+- `patent_free_search`: `docs_start` is a 1-based record offset and `docs_count` the
+  page size, so the next page is `docs_start + docs_count`.
+- `ipc_search`, `abstract_search`, `agent_search`: `docs_start` is turned into a page
+  number (`(docs_start - 1) // docs_count + 1`). Use `docs_start = 1 + k * docs_count`
+  for page `k + 1`; any other value silently returns the page that contains it (for
   example `docs_start=5` with `docs_count=10` returns page 1).
-- `patent_free_search`: currently shows only the first batch of about 30 rows that the
-  tool receives; `docs_start` is a 1-based offset inside that batch, so paging cannot
-  go beyond it. The header states how many rows came back. To reach other results,
-  narrow the query with filters rather than raising `docs_start`.
-- `patent_free_search`, `patent_applicant_search`, `patent_righter_search`,
-  `patent_application_number_search` and all foreign tools **do not show a total
-  match count**. Never report the number of rows shown as the total number of
-  matching patents. For `patent_applicant_search`, `docs_start` is passed to KIPRIS
-  unchanged as the start position.
+- `patent_applicant_search`, `patent_righter_search`,
+  `patent_application_number_search`: `docs_start` is passed to KIPRIS unchanged as
+  the start position.
+- Foreign tools (`current_page`) show **no** total count.
 - `trademark_search` uses the same page-number conversion as `ipc_search`, but it has
   never been confirmed against a successful response (see below).
 

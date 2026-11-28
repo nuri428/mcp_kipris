@@ -31,6 +31,11 @@ class ABSKiprisAPI:
     def __init__(self, **kwargs):
         self.HEADER_KEY_STRING = "response.body.items.item"
         self.KEY_STRING = ""
+        # Where KIPRIS may report the total match count, tried in order. The
+        # getAdvancedSearch family puts it at response.count; the legacy
+        # patUtiModInfoSearchSevice family (free/applicant/righter/application-number)
+        # puts it next to the items instead.
+        self.TOTAL_COUNT_KEY_STRINGS = ("response.count.totalCount", "response.body.items.TotalSearchCount")
         if "api_key" in kwargs:
             self.api_key = kwargs["api_key"]
         else:
@@ -133,7 +138,7 @@ class ABSKiprisAPI:
         # nested under body) and outside KEY_STRING, so it must be read from
         # the untouched response before we drill down. Confirmed against the
         # live API: response.body has no "count" key at all.
-        raw_total_count = get_nested_key_value(response, "response.count.totalCount")
+        raw_total_count = self._find_total_count(response)
 
         res_dict = get_nested_key_value(response, self.KEY_STRING)
         if res_dict is None:
@@ -147,17 +152,27 @@ class ABSKiprisAPI:
         df = pd.DataFrame(res_dict)
         return self._with_total_count(df, raw_total_count, default=len(df))
 
+    def _find_total_count(self, response: dict):
+        """Return the first total-count value KIPRIS reported, or None if there is none."""
+        for key in self.TOTAL_COUNT_KEY_STRINGS:
+            value = get_nested_key_value(response, key)
+            if value is not None:
+                return value
+        return None
+
     @staticmethod
     def _with_total_count(df: pd.DataFrame, raw_total_count, default: int = 0) -> pd.DataFrame:
-        """Attach the KIPRIS-reported total match count so callers can report it.
+        """Attach the total match count so callers can report it.
 
-        Falls back to `default` (usually the number of rows actually
-        returned) when this KIPRIS service doesn't include a count block at
-        all, so `df.attrs["total_count"]` is always a usable int rather than
-        sometimes missing.
+        ``df.attrs["total_count"]`` is always a usable int: the KIPRIS-reported
+        total, or ``default`` (usually the number of rows returned) when this
+        service sent none. ``df.attrs["total_count_is_reported"]`` says which of the
+        two it is, so a tool never presents a row-count fallback as a real total.
         """
         try:
-            df.attrs["total_count"] = int(raw_total_count) if raw_total_count is not None else default
+            df.attrs["total_count"] = int(raw_total_count)
+            df.attrs["total_count_is_reported"] = True
         except (TypeError, ValueError):
             df.attrs["total_count"] = default
+            df.attrs["total_count_is_reported"] = False
         return df
