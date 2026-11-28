@@ -4,12 +4,31 @@ on:
   push:
     tags:
       - "v*.*.*"   # triggers on v0.2.0, v1.0.0, etc.
+  # Started by release.yml for the tag it created (a tag pushed with GITHUB_TOKEN
+  # does not trigger the push event above). Run it with --ref <tag>.
+  workflow_dispatch:
 
 jobs:
+  # A manual run on a branch would build a dev version that PyPI rejects, so only
+  # ever continue when the ref is a release tag.
+  guard:
+    name: Require a release tag
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the ref
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if ! [[ "$REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Publish only runs for tags like v1.2.3; got '$REF'"
+            exit 1
+          fi
+
   # Gate: lint, format and the mocked unit tests must pass before anything is built
   # or published. The live-API job is skipped (it depends on an external service).
   test:
     name: Test
+    needs: guard
     uses: ./.github/workflows/test.yml
     with:
       skip-integration: true

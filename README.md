@@ -259,6 +259,15 @@ pip install -e .
 pytest test/ -v
 ```
 
+### Releasing
+
+Releases are cut from `main` with the **Release** workflow (Actions → Release → Run workflow). The package version comes from the git tag (setuptools-scm), so there is no version file to edit.
+
+1. Run it with the new version (for example `0.1.4`, no leading `v`) and **dry-run left on**. It checks that the version is well-formed, is newer than the latest tag, that the tag does not exist yet, and that `unit (3.11)` and `unit (3.12)` passed on the commit being released.
+2. Run it again with dry-run off. It tags `main` as `v0.1.4` and starts **Publish to PyPI** for that tag, which re-runs lint and the unit tests and then builds, publishes to PyPI (trusted publishing) and creates the GitHub release with generated notes.
+
+No personal access token is needed: the workflow tags with the built-in `GITHUB_TOKEN` and starts publishing through `workflow_dispatch`, which GitHub allows for that token, whereas a tag pushed by it would not trigger the publish workflow on its own. Pushing a `v*.*.*` tag by hand still publishes, through the same gate.
+
 ### CI Matrix
 
 Every push and pull request to `main` / `develop` runs the full pipeline on **Python 3.11 and 3.12**:

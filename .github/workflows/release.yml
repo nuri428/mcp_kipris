@@ -1,0 +1,98 @@
+name: Release
+
+# Manual release: validates the version and the state of main, tags it, then
+# starts the existing publish workflow for that tag. No personal access token is
+# needed: pushes made with GITHUB_TOKEN deliberately do not trigger other
+# workflows, so the tag push would not start publish.yml, but an explicit
+# workflow_dispatch of it is allowed with GITHUB_TOKEN.
+#
+# The package version comes from the git tag (setuptools-scm), so there is no
+# version file to bump.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release without the leading v, e.g. 0.1.4 (tags main as v0.1.4)"
+        required: true
+        type: string
+      dry-run:
+        description: "Only validate; do not create the tag or publish anything"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write   # create and push the tag
+  actions: write    # start publish.yml for the new tag
+  checks: read      # read the CI result of the commit being released
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Validate and tag
+    # Releases are only ever cut from main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry-run }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Validate the version
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must look like 1.2.3 (no leading v, no suffix); got '$VERSION'"
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists"
+            exit 1
+          fi
+          latest="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//' | sort -V | tail -1)"
+          echo "Latest existing release: ${latest:-none}"
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]; then
+            echo "::error::Version $VERSION is not newer than the latest release $latest"
+            exit 1
+          fi
+
+      - name: Require green CI on this commit
+        run: |
+          for check in "unit (3.11)" "unit (3.12)"; do
+            conclusion="$(gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100" \
+              --jq ".check_runs[] | select(.name == \"$check\") | .conclusion" | head -1)"
+            echo "$check: ${conclusion:-not found}"
+            if [ "$conclusion" != "success" ]; then
+              echo "::error::'$check' has not succeeded on $GITHUB_SHA; fix CI before releasing"
+              exit 1
+            fi
+          done
+
+      - name: Summarize
+        run: |
+          {
+            echo "### Release v$VERSION"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- dry run: $DRY_RUN"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create the tag
+        if: ${{ !inputs.dry-run }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "Release v$VERSION"
+          git push origin "refs/tags/v$VERSION"
+
+      - name: Start the publish workflow for the tag
+        if: ${{ !inputs.dry-run }}
+        run: gh workflow run publish.yml --repo "$REPO" --ref "v$VERSION"

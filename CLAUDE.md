@@ -62,6 +62,8 @@ ruff format src/ test/
 
 - `.github/workflows/test.yml`: the `unit` job (Python 3.11 and 3.12) runs ruff on `src/` and `test/` plus the mocked tests, with no secrets, so it also works on fork PRs. The `integration` job runs the live-API tests with `secrets.KIPRIS_API_KEY`, on Python 3.12 only, and is skipped for fork PRs.
 - `.github/workflows/publish.yml`: pushing a `v*.*.*` tag runs the `unit` job first (`skip-integration: true`), and only then builds and publishes to PyPI and creates the GitHub release.
+- `.github/workflows/release.yml`: manual release (`workflow_dispatch` with `version` and `dry-run`). It validates the version and that `unit` passed on the commit, tags `main` with `GITHUB_TOKEN`, then starts `publish.yml` on the tag via `gh workflow run`. No PAT is used or needed: a tag pushed with `GITHUB_TOKEN` does not trigger other workflows, but `workflow_dispatch` is allowed. `publish.yml` refuses to run for anything but a `vX.Y.Z` tag.
+- Never store a token as a repository secret *name*; put it in the value field. Secret names are visible to collaborators.
 - Rotating the API key means updating the `KIPRIS_API_KEY` repository secret as well.
 
 ## Architecture
