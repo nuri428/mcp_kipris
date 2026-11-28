@@ -226,7 +226,7 @@ docker run -p 6274:6274 -e KIPRIS_API_KEY=$API_KEY mcp-kipris-sse
 
 ### 환경 변수
 ```bash
-KIPRIS_API_KEY=REDACTED_KIPRIS_API_KEY  # 현재 설정됨
+KIPRIS_API_KEY=<.env 파일에만 설정 - 절대 커밋하지 마세요>
 LOG_LEVEL=INFO  # 프로덕션 환경
 ```
 

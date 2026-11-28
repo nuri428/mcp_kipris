@@ -1,0 +1,19 @@
+# Keep credentials and VCS data out of the image build context. The Dockerfiles
+# `COPY ./src/`, and files that are only gitignored are still copied by Docker.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.gitignore
+.github
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+test

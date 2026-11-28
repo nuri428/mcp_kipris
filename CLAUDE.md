@@ -104,6 +104,10 @@ All tool classes are exported from `kipris/tools/__init__.py` with `Korean*` and
 3. Export from `kipris/tools/__init__.py`
 4. Register in both `server.py` and `sse_server.py` with `add_tool_handler()`
 
+## Secrets
+
+Never put a real `KIPRIS_API_KEY` in a tracked file: docs, tests, scripts, comments, fixtures or CI config. Keep it in `.env` / `src/.env` (gitignored); use a placeholder like `<set in .env>` in documentation and `secrets.KIPRIS_API_KEY` in CI. `.dockerignore` keeps `.env` files out of image builds, because the Dockerfiles `COPY ./src/`. `test/unit/test_no_committed_secrets.py` fails if a key-like literal, or this machine's real key, appears in any tracked file; its messages print only paths, so run it before every commit. When scanning for secrets yourself, never echo a matched value or pass it through `sed`/`grep` output.
+
 ## Key Conventions
 
 - All tool args are validated with Pydantic models (`BaseModel`) before use
