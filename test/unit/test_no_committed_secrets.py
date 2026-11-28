@@ -108,3 +108,12 @@ def test_dockerignore_keeps_env_files_out_of_the_image_build_context():
     assert ".env" in patterns
     assert "**/.env" in patterns
     assert ".git" in patterns
+
+
+def test_no_src_env_file_shadows_the_root_env():
+    """python-dotenv searches upward from the calling module, so src/.env is found
+    before the root .env and (with override=True) wins over it. A stale src/.env
+    kept an old, revoked API key alive after the root .env was updated."""
+    assert not (ROOT / "src" / ".env").exists(), (
+        "src/.env exists and shadows the root .env; delete it and keep a single .env at the project root"
+    )

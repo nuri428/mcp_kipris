@@ -116,11 +116,11 @@ All tool classes are exported from `kipris/tools/__init__.py` with `Korean*` and
 
 ## Secrets
 
-Never put a real `KIPRIS_API_KEY` in a tracked file: docs, tests, scripts, comments, fixtures or CI config. Keep it in `.env` / `src/.env` (gitignored); use a placeholder like `<set in .env>` in documentation and `secrets.KIPRIS_API_KEY` in CI. `.dockerignore` keeps `.env` files out of image builds, because the Dockerfiles `COPY ./src/`. `test/unit/test_no_committed_secrets.py` fails if a key-like literal, or this machine's real key, appears in any tracked file; its messages print only paths, so run it before every commit. When scanning for secrets yourself, never echo a matched value or pass it through `sed`/`grep` output.
+Never put a real `KIPRIS_API_KEY` in a tracked file: docs, tests, scripts, comments, fixtures or CI config. Keep it in the root `.env` (gitignored); use a placeholder like `<set in .env>` in documentation and `secrets.KIPRIS_API_KEY` in CI. `.dockerignore` keeps `.env` files out of image builds, because the Dockerfiles `COPY ./src/`. `test/unit/test_no_committed_secrets.py` fails if a key-like literal, or this machine's real key, appears in any tracked file; its messages print only paths, so run it before every commit. When scanning for secrets yourself, never echo a matched value or pass it through `sed`/`grep` output.
 
 ## Key Conventions
 
 - All tool args are validated with Pydantic models (`BaseModel`) before use
 - API responses are parsed into `pd.DataFrame`; tools render them with `ToolHandler.format_table()` (not raw `.to_markdown()`, which breaks on KIPRIS's literal `|` and newlines in fields) and pick summary columns with `ToolHandler.select_columns()` (KIPRIS omits fields instead of sending them empty)
 - Python snake_case params are auto-converted to camelCase for KIPRIS (see API layer above)
-- The `KIPRIS_API_KEY` env var is loaded via `python-dotenv`; `.env` file can be placed at project root or `src/`
+- The `KIPRIS_API_KEY` env var is loaded via `python-dotenv` from a single `.env` at the **project root**. Do not create `src/.env`: `load_dotenv()` searches upward from the calling module, so `src/.env` would be found first and, with `override=True`, shadow the root file (a stale one once kept a revoked key alive). `test_no_committed_secrets.py` fails if it exists
