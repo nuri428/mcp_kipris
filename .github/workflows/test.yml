@@ -56,6 +56,39 @@ jobs:
         fail_ci_if_error: false
         token: ${{ secrets.CODECOV_TOKEN }}
 
+  # Builds the package exactly like the publish workflow (sdist, then wheel) and
+  # installs the wheel with plain pip into a fresh venv, ignoring uv.lock, so an
+  # unbounded dependency that breaks on a new upstream release fails here instead
+  # of on PyPI. No secrets needed.
+  package-smoke:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0   # setuptools-scm reads git tags
+        fetch-tags: true
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Build sdist and wheel
+      run: |
+        pip install build
+        python -m build
+
+    - name: Install the wheel into a fresh venv with pip
+      run: |
+        python -m venv "$RUNNER_TEMP/smoke"
+        "$RUNNER_TEMP/smoke/bin/pip" install dist/*.whl
+
+    - name: Smoke-test the installed package
+      working-directory: ${{ runner.temp }}
+      run: |
+        "$RUNNER_TEMP/smoke/bin/python" -I "$GITHUB_WORKSPACE/scripts/smoke_installed.py"
+
   # Calls the live KIPRIS API with the repository secret, so it is skipped for
   # fork PRs (GitHub does not expose secrets to them) and for release gating.
   integration:
