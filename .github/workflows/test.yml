@@ -85,6 +85,13 @@ jobs:
         KIPRIS_API_KEY: ${{ secrets.KIPRIS_API_KEY }}
       run: uv run pytest test/ -m integration -v --cov=src/mcp_kipris --cov-report=xml --cov-report=term-missing
 
+    # The secret-free unit job cannot compare the real key against tracked files, so
+    # run that guard here, where KIPRIS_API_KEY is the real repository secret.
+    - name: Check the repository secret is not committed anywhere
+      env:
+        KIPRIS_API_KEY: ${{ secrets.KIPRIS_API_KEY }}
+      run: uv run pytest test/unit/test_no_committed_secrets.py -v
+
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v4
       with:
